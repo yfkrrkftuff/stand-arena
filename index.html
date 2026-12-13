@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MORIOH 3D — Stand Stats & Battle Arena</title>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0c0e14;
+      --surface: #151822;
+      --surface-2: #1c2030;
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #f97316;
+      --accent-2: #38bdf8;
+      --gold: #fbbf24;
+      --ok: #22c55e;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* Auth Overlay */
+    #auth-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: radial-gradient(circle at 20% 15%, rgba(249, 115, 22, 0.18), transparent 45%),
+                  radial-gradient(circle at 80% 80%, rgba(56, 189, 248, 0.16), transparent 50%),
+                  var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .auth-card {
+      width: min(440px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+    }
+
+    .auth-tab {
+      padding: 8px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .auth-tab.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Main Dashboard / Lobby */
+    #app-shell {
+      display: none;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 16px;
+      gap: 16px;
+      flex-direction: column;
+    }
+
+    #app-shell.visible {
+      display: flex;
+    }
+
+    .dash-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .player-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 14px;
+    }
+
+    .connect-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent-2);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .stats-layout {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .stat-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stat-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--gold));
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    input, select, button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    select option {
+      background: #151822;
+      color: #fff;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .btn-orange {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      border-color: #fdba74;
+      color: #fff;
+    }
+
+    .btn-sky {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      border-color: #7dd3fc;
+      color: #fff;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      border-radius: 8px;
+    }
+
+    .skin-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .skin-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+    }
+
+    .skin-pill.active {
+      background: var(--accent);
+      border-color: #fff;
+      color: #fff;
+    }
+
+    .stand-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+      gap: 10px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    .stand-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stand-item.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold);
+    }
+
+    .friend-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .friend-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+    }
+
+    /* 3D Arena + Broadcast Scoreboard HUD */
+    #arena-layer {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #090b10;
+    }
+
+    #arena-layer.active {
+      display: block;
+    }
+
+    #arena-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .broadcast-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .icon-strip {
+      display: flex;
+      gap: 6px;
+      background: rgba(18, 20, 28, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 5px 8px;
+      border-radius: 12px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scoreboard {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(15, 17, 25, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      padding: 8px 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .score-side {
+      display: flex;
+      flex-direction: column;
+      min-width: 110px;
+    }
+
+    .score-num {
+      font-size: 1.35rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-mid {
+      text-align: center;
+      padding: 4px 10px;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.72rem;
+      color: var(--gold);
+      font-weight: 800;
+    }
+
+    .telem-bar {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      background: rgba(15, 17, 25, 0.78);
+      padding: 3px 10px;
+      border-radius: 8px;
+    }
+
+    .hp-strip-wrap {
+      position: absolute;
+      top: 118px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .hp-box {
+      width: min(260px, 44vw);
+      background: rgba(15, 17, 25, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 6px 10px;
+    }
+
+    .touch-deck {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 7;
+    }
+
+    .stick {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .btns-right {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      max-width: 58vw;
+      pointer-events: auto;
+    }
+
+    .ctl {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: rgba(21, 24, 34, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ctl.wide {
+      width: auto;
+      padding: 0 14px;
+      font-size: 0.82rem;
+    }
+
+    .ctl.sp {
+      background: linear-gradient(135deg, #f97316, #db2777);
+      border-color: #fed7aa;
+    }
+
+    #result-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 10, 15, 0.84);
+      backdrop-filter: blur(8px);
+      z-index: 90;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #result-overlay.show {
+      display: flex;
+    }
+
+    #toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface-2);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      z-index: 120;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast">Alert</div>
+
+  <!-- Email Sign Up / Log In Screen -->
+  <div id="auth-screen">
+    <div class="auth-card">
+      <div style="font-size:0.75rem; font-weight:800; color:var(--accent); letter-spacing:0.08em;">MORIOH 3D • ACCOUNT PORTAL</div>
+      <h2 style="font-size:1.45rem;">Stand Player Profile</h2>
+      <p style="font-size:0.84rem; color:var(--muted);">Sign up or log in with your email to set your Username, get a Connect ID, and link with friends.</p>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tab-login">Log In</button>
+        <button type="button" class="auth-tab" id="tab-signup">Sign Up</button>
+      </div>
+
+      <label id="username-field" style="display:none;">
+        Username (for connecting with friends)
+        <input type="text" id="auth-username" placeholder="e.g. KIRA_YOSHIKAGE" />
+      </label>
+
+      <label>
+        Email Address
+        <input type="email" id="auth-email" placeholder="player@example.com" />
+      </label>
+
+      <label>
+        Password
+        <input type="password" id="auth-password" placeholder="••••••••" />
+      </label>
+
+      <button type="button" class="btn-orange" id="auth-submit-btn">Continue to Stats Dashboard</button>
+      <button type="button" class="btn-sm" id="quick-guest-btn">Quick Demo Login (Guest)</button>
+    </div>
+  </div>
+
+  <!-- Stats Dashboard & Lobby -->
+  <div id="app-shell">
+    <header class="dash-header">
+      <div>
+        <div style="font-size:0.74rem; font-weight:800; color:var(--accent); letter-spacing:0.08em;">PLAYER STATS & STAND DASHBOARD</div>
+        <h1 style="font-size:clamp(1.2rem, 2.8vw, 1.75rem);">MORIOH TOWN 3D ARENA</h1>
+      </div>
+
+      <div class="player-pill">
+        <div>
+          <div style="font-weight:800; font-size:0.92rem;" id="dash-username">PLAYER_01</div>
+          <div style="font-size:0.74rem; color:var(--muted);" id="dash-email">player@example.com</div>
+        </div>
+        <span class="connect-tag" id="dash-connect-id">ID: ----</span>
+        <button type="button" class="btn-sm" id="copy-connect-btn">Copy ID</button>
+        <button type="button" class="btn-sm" id="logout-btn">Log Out</button>
+      </div>
+    </header>
+
+    <div class="stats-layout">
+      <!-- Player & Stand Stat Profile -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <span>Stand Scouting Report</span>
+          <span id="scout-rating" style="color:var(--gold);">OVR 92</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+          <strong style="font-size:1.15rem; color:var(--accent-2);" id="scout-stand-name">Star Platinum</strong>
+          <span style="font-size:0.78rem; color:var(--muted);" id="scout-skin-label">Skin: Classic</span>
+        </div>
+
+        <div class="stat-bars">
+          <div class="stat-row">
+            <div class="stat-meta"><span>DESTRUCTIVE POWER</span><span id="st-pwr-val">88</span></div>
+            <div class="track"><div class="fill" id="st-pwr-bar" style="width:88%;"></div></div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-meta"><span>SPEED / AGILITY</span><span id="st-spd-val">92</span></div>
+            <div class="track"><div class="fill" id="st-spd-bar" style="width:92%;"></div></div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-meta"><span>STAND MASTERY</span><span id="st-mst-val">86</span></div>
+            <div class="track"><div class="fill" id="st-mst-bar" style="width:86%;"></div></div>
+          </div>
+        </div>
+
+        <div class="panel-hdr" style="margin-top:4px;"><span>Stand Skins</span></div>
+        <div class="skin-pills" id="skin-pills"></div>
+      </div>
+
+      <!-- Mode, AI / Opponent & Connect by Username or Connect ID -->
+      <div class="panel">
+        <div class="panel-hdr"><span>Match & Connect Settings</span></div>
+
+        <label>
+          Game Mode
+          <select id="mode-select">
+            <option value="standard">1v1 Stand Duel (First to 3 KOs)</option>
+            <option value="blitz">Turbo Blitz (Fast Gauge & Speed)</option>
+            <option value="juggernaut">Juggernaut (1.6x HP & Heavy Hits)</option>
+          </select>
+        </label>
+
+        <label>
+          Opponent Type
+          <select id="opp-select">
+            <option value="bot">AI Stand Rival (Halftone Pro AI)</option>
+            <option value="online">Online Player (Username / Connect ID)</option>
+          </select>
+        </label>
+
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="connect-lookup-input" placeholder="Username or Connect ID (e.g. M-4821)" style="flex:1;" />
+          <button type="button" class="btn-sky btn-sm" id="connect-by-id-btn">Connect</button>
+        </div>
+        <div id="link-status" style="font-size:0.78rem; color:var(--accent-2);">Link Status: Standby</div>
+
+        <button type="button" class="btn-orange" id="enter-match-btn" style="margin-top:auto; padding:12px;">
+          ⚔️ START 3D MATCH IN MORIOH
+        </button>
+      </div>
+
+      <!-- Friends List (Add & Connect by Username or Connect ID) -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <span>Friends & Rival Roster</span>
+          <span id="friends-total" style="color:var(--accent-2);">0</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="add-friend-user" placeholder="Username" style="width:42%;" />
+          <input type="text" id="add-friend-code" placeholder="Connect ID" style="flex:1;" />
+          <button type="button" class="btn-sky btn-sm" id="save-friend-btn">Add</button>
+        </div>
+        <div class="friend-box" id="friends-list"></div>
+      </div>
+    </div>
+
+    <!-- Stand Roster (Parts 3–6) -->
+    <div class="panel">
+      <div class="panel-hdr">
+        <span>Humanoid Stands (Parts 3–6)</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;" id="part-filter-bar">
+          <button type="button" class="btn-sm skin-pill active" data-p="ALL">All (40)</button>
+          <button type="button" class="btn-sm skin-pill" data-p="3">Part 3</button>
+          <button type="button" class="btn-sm skin-pill" data-p="4">Part 4</button>
+          <button type="button" class="btn-sm skin-pill" data-p="5">Part 5</button>
+          <button type="button" class="btn-sm skin-pill" data-p="6">Part 6</button>
+        </div>
+      </div>
+      <div class="stand-list" id="stand-list"></div>
+    </div>
+  </div>
+
+  <!-- 3D Arena -->
+  <div id="arena-layer">
+    <div class="broadcast-top">
+      <div class="icon-strip">
+        <button type="button" class="icon-btn" id="hud-lobby-btn" title="Back to Dashboard">‹</button>
+        <button type="button" class="icon-btn" id="hud-cam-btn" title="Switch Camera Angle">🎥</button>
+        <button type="button" class="icon-btn" id="hud-skin-btn" title="Cycle Stand Skin">🎨</button>
+        <button type="button" class="icon-btn" id="hud-ai-btn" title="AI Aggression Mode">🤖</button>
+      </div>
+
+      <div class="scoreboard">
+        <div class="score-side">
+          <span style="font-size:0.7rem; color:var(--accent-2); font-weight:800;" id="sb-p1-name">YOU</span>
+          <span class="score-num" id="sb-p1-wins">0</span>
+        </div>
+        <div class="score-mid">
+          <div>VS</div>
+          <div style="font-size:0.65rem; color:var(--muted);">KO MATCH</div>
+        </div>
+        <div class="score-side" style="text-align:right;">
+          <span style="font-size:0.7rem; color:var(--accent); font-weight:800;" id="sb-p2-name">RIVAL</span>
+          <span class="score-num" id="sb-p2-wins">0</span>
+        </div>
+      </div>
+
+      <div class="telem-bar" id="telem-readout">MORIOH 3D • <span id="fps-counter">60</span> FPS • AI TRACKING ACTIVE</div>
+    </div>
+
+    <div class="hp-strip-wrap">
+      <div class="hp-box">
+        <div style="display:flex; justify-content:space-between; font-size:0.76rem; font-weight:800;">
+          <span id="hp-p1-label">YOU</span>
+          <span id="hp-p1-num">100</span>
+        </div>
+        <div class="track"><div class="fill" id="hp-p1-fill" style="background:linear-gradient(90deg,#22c55e,#a3e635); width:100%;"></div></div>
+        <div class="track" style="height:5px; margin-top:4px;"><div class="fill" id="sp-p1-fill" style="background:linear-gradient(90deg,#38bdf8,#f97316); width:30%;"></div></div>
+      </div>
+
+      <div class="hp-box">
+        <div style="display:flex; justify-content:space-between; font-size:0.76rem; font-weight:800;">
+          <span id="hp-p2-label">RIVAL</span>
+          <span id="hp-p2-num">100</span>
+        </div>
+        <div class="track"><div class="fill" id="hp-p2-fill" style="background:linear-gradient(90deg,#ef4444,#f97316); width:100%;"></div></div>
+        <div class="track" style="height:5px; margin-top:4px;"><div class="fill" id="sp-p2-fill" style="background:linear-gradient(90deg,#f59e0b,#ec4899); width:30%;"></div></div>
+      </div>
+    </div>
+
+    <canvas id="arena-canvas"></canvas>
+
+    <div class="touch-deck">
+      <div class="stick">
+        <div></div>
+        <button type="button" class="ctl" data-dir="up">▲</button>
+        <div></div>
+        <button type="button" class="ctl" data-dir="left">◀</button>
+        <button type="button" class="ctl" data-dir="down">▼</button>
+        <button type="button" class="ctl" data-dir="right">▶</button>
+      </div>
+
+      <div class="btns-right">
+        <button type="button" class="ctl wide" data-do="rush">RUSH (J)</button>
+        <button type="button" class="ctl wide" data-do="shot">SHOT (K)</button>
+        <button type="button" class="ctl wide sp" data-do="skill">SKILL (L)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="result-overlay">
+    <h2 id="res-title" style="font-size:2rem; color:var(--gold);">ROUND WON</h2>
+    <p id="res-sub" style="color:var(--muted);"></p>
+    <div style="display:flex; gap:10px;">
+      <button type="button" class="btn-orange" id="res-next-btn">Next Round</button>
+      <button type="button" id="res-dash-btn">Dashboard</button>
+    </div>
+  </div>
+
+  <script>
+    const STANDS = [
+      // Part 3
+      { id: 'star_platinum', name: 'Star Platinum', part: 3, color: 0xa855f7, speed: 1.25, power: 1.25, skill: 'The World', type: 'timestop' },
+      { id: 'the_world', name: 'The World', part: 3, color: 0xfacc15, speed: 1.2, power: 1.3, skill: 'Za Warudo + Knives', type: 'timestop_knives' },
+      { id: 'magicians_red', name: "Magician's Red", part: 3, color: 0xef4444, speed: 1.05, power: 1.2, skill: 'Crossfire Hurricane', type: 'burst' },
+      { id: 'hierophant_green', name: 'Hierophant Green', part: 3, color: 0x22c55e, speed: 1.1, power: 1.05, skill: 'Emerald Splash', type: 'volley' },
+      { id: 'silver_chariot', name: 'Silver Chariot', part: 3, color: 0xe2e8f0, speed: 1.4, power: 1.15, skill: 'Rapier Rush', type: 'dash' },
+      { id: 'the_fool', name: 'The Fool', part: 3, color: 0xf8fafc, speed: 1.15, power: 1.0, skill: 'Sand Guard Heal', type: 'heal' },
+      { id: 'cream', name: 'Cream', part: 3, color: 0x6d28d9, speed: 1.15, power: 1.45, skill: 'Void Devour', type: 'dash' },
+      { id: 'horus', name: 'Horus', part: 3, color: 0x38bdf8, speed: 1.05, power: 1.1, skill: 'Glacier Burst', type: 'burst' },
+      { id: 'osiris', name: 'Osiris', part: 3, color: 0x34d399, speed: 1.0, power: 1.0, skill: 'Soul Drain', type: 'drain' },
+      { id: 'anubis', name: 'Anubis', part: 3, color: 0x3b82f6, speed: 1.3, power: 1.15, skill: 'Blade Combo', type: 'dash' },
+      // Part 4
+      { id: 'crazy_diamond', name: 'Crazy Diamond', part: 4, color: 0xf472b6, speed: 1.22, power: 1.25, skill: 'DORA Restore', type: 'drain' },
+      { id: 'the_hand', name: 'The Hand', part: 4, color: 0x6366f1, speed: 1.05, power: 1.4, skill: 'Space Scrape Pull', type: 'pull' },
+      { id: 'heavens_door', name: "Heaven's Door", part: 4, color: 0xfef08a, speed: 1.1, power: 1.0, skill: 'Page Lock Stun', type: 'stun' },
+      { id: 'echoes_act3', name: 'Echoes ACT3', part: 4, color: 0x84cc16, speed: 1.05, power: 1.2, skill: '3 Freeze Slam', type: 'pull' },
+      { id: 'killer_queen', name: 'Killer Queen', part: 4, color: 0xe879f9, speed: 1.15, power: 1.3, skill: 'Bites The Dust', type: 'blast' },
+      { id: 'rhcp', name: 'Red Hot Chili Pepper', part: 4, color: 0xf59e0b, speed: 1.38, power: 1.2, skill: 'Voltage Surge', type: 'burst' },
+      { id: 'surface', name: 'Surface', part: 4, color: 0xfb7185, speed: 1.05, power: 1.05, skill: 'Mimic Mend', type: 'heal' },
+      { id: 'harvest', name: 'Harvest', part: 4, color: 0xfbbf24, speed: 1.2, power: 1.0, skill: 'Swarm Volley', type: 'volley' },
+      { id: 'cinderella', name: 'Cinderella', part: 4, color: 0xec4899, speed: 1.05, power: 1.05, skill: 'Fate Heal', type: 'heal' },
+      { id: 'enigma', name: 'Enigma', part: 4, color: 0x94a3b8, speed: 1.0, power: 1.1, skill: 'Paper Blast', type: 'blast' },
+      // Part 5
+      { id: 'gold_experience', name: 'Gold Experience', part: 5, color: 0xfacc15, speed: 1.2, power: 1.15, skill: 'Life Giver Heal', type: 'heal' },
+      { id: 'ger', name: 'Gold Experience Requiem', part: 5, color: 0x2dd4bf, speed: 1.35, power: 1.35, skill: 'Return to Zero', type: 'stun' },
+      { id: 'sticky_fingers', name: 'Sticky Fingers', part: 5, color: 0x38bdf8, speed: 1.25, power: 1.2, skill: 'Zipper Slash', type: 'dash' },
+      { id: 'sex_pistols', name: 'Sex Pistols', part: 5, color: 0xfde047, speed: 1.2, power: 1.15, skill: 'Bullet Barrage', type: 'volley' },
+      { id: 'moody_blues', name: 'Moody Blues', part: 5, color: 0x8b5cf6, speed: 1.05, power: 1.1, skill: 'Replay Strike', type: 'dash' },
+      { id: 'purple_haze', name: 'Purple Haze', part: 5, color: 0xc084fc, speed: 1.1, power: 1.35, skill: 'Virus Cloud', type: 'burst' },
+      { id: 'king_crimson', name: 'King Crimson', part: 5, color: 0xf43f5e, speed: 1.3, power: 1.4, skill: 'Time Erasure', type: 'timestop' },
+      { id: 'metallica', name: 'Metallica', part: 5, color: 0x64748b, speed: 1.15, power: 1.25, skill: 'Iron Drain', type: 'drain' },
+      { id: 'white_album', name: 'White Album', part: 5, color: 0xbae6fd, speed: 1.1, power: 1.2, skill: 'Gently Weeps', type: 'stun' },
+      { id: 'beach_boy', name: 'Beach Boy', part: 5, color: 0xfb923c, speed: 1.1, power: 1.15, skill: 'Reel Pull', type: 'pull' },
+      // Part 6
+      { id: 'stone_free', name: 'Stone Free', part: 6, color: 0x06b6d4, speed: 1.22, power: 1.2, skill: 'String Snare', type: 'stun' },
+      { id: 'weather_report', name: 'Weather Report', part: 6, color: 0x7dd3fc, speed: 1.15, power: 1.25, skill: 'Storm Surge', type: 'burst' },
+      { id: 'heavy_weather', name: 'Heavy Weather', part: 6, color: 0xa5f3fc, speed: 1.15, power: 1.3, skill: 'Prism Volley', type: 'volley' },
+      { id: 'divers_down', name: "Diver's Down", part: 6, color: 0xf87171, speed: 1.2, power: 1.25, skill: 'Phase Blast', type: 'blast' },
+      { id: 'foo_fighters', name: 'Foo Fighters', part: 6, color: 0x4ade80, speed: 1.2, power: 1.1, skill: 'Plankton Drain', type: 'drain' },
+      { id: 'kiss', name: 'Kiss', part: 6, color: 0xf472b6, speed: 1.12, power: 1.3, skill: 'Sticker Blast', type: 'blast' },
+      { id: 'whitesnake', name: 'Whitesnake', part: 6, color: 0xe2e8f0, speed: 1.1, power: 1.15, skill: 'Disc Lock', type: 'stun' },
+      { id: 'c_moon', name: 'C-Moon', part: 6, color: 0x86efac, speed: 1.2, power: 1.3, skill: 'Gravity Pull', type: 'pull' },
+      { id: 'made_in_heaven', name: 'Made in Heaven', part: 6, color: 0xffffff, speed: 1.6, power: 1.25, skill: 'Time Accel', type: 'timestop' },
+      { id: 'under_world', name: 'Under World', part: 6, color: 0xa16207, speed: 1.05, power: 1.15, skill: 'Memory Blast', type: 'blast' }
+    ];
+
+    const SKINS = [
+      { id: 'classic', label: 'Classic', tint: 1.0, emissive: 0.35 },
+      { id: 'overdrive', label: 'Overdrive Gold', tint: 0xffd700, emissive: 0.65 },
+      { id: 'crimson', label: 'Crimson Aura', tint: 0xff2a55, emissive: 0.55 },
+      { id: 'phantom', label: 'Phantom Cyan', tint: 0x00f5d4, emissive: 0.6 }
+    ];
+
+    const toastEl = document.getElementById('toast');
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2400);
+    }
+
+    // Account / Email Auth & Connect ID System
+    function getAccounts() {
+      return JSON.parse(localStorage.getItem('morioh_accounts_v1') || '{}');
+    }
+
+    function saveAccounts(acc) {
+      localStorage.setItem('morioh_accounts_v1', JSON.stringify(acc));
+    }
+
+    function makeConnectId(seedStr) {
+      let h = 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        h = (h * 31 + seedStr.charCodeAt(i)) % 9000;
+      }
+      return 'M-' + String(1000 + Math.abs(h));
+    }
+
+    let currentUser = JSON.parse(sessionStorage.getItem('morioh_active_user') || 'null');
+    let isSignupMode = false;
+
+    const tabLogin = document.getElementById('tab-login');
+    const tabSignup = document.getElementById('tab-signup');
+    const userField = document.getElementById('username-field');
+    const authSubmitBtn = document.getElementById('
