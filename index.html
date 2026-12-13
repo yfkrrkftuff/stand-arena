@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MORIOH 3D: Stand Battle Arena</title>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #07060f;
+      --glass: rgba(16, 13, 30, 0.78);
+      --glass-strong: rgba(22, 18, 40, 0.92);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #e040fb;
+      --cyan: #00e5ff;
+      --gold: #ffd54f;
+      --ok: #00e676;
+      --danger: #ff1744;
+      --text: #f8f6ff;
+      --muted: #b0a7c9;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* Glassmorphic UI */
+    #lobby {
+      position: relative;
+      z-index: 10;
+      min-height: 100dvh;
+      padding: 18px;
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: radial-gradient(circle at top, rgba(224, 64, 251, 0.14), transparent 55%),
+                  radial-gradient(circle at bottom right, rgba(0, 229, 255, 0.12), transparent 50%);
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px 22px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .brand h1 {
+      font-size: clamp(1.3rem, 3.2vw, 2rem);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, #ff80ab, #ea80fc, #00e5ff, #ffd54f);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .my-id-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    input, select, button {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    select option {
+      background: #141024;
+      color: #fff;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.13);
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .btn-launch {
+      background: linear-gradient(135deg, #d500f9, #651fff);
+      border-color: #ea80fc;
+      box-shadow: 0 0 24px rgba(213, 0, 249, 0.4);
+      padding: 13px 18px;
+      font-size: 1rem;
+    }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, #00b0ff, #00838f);
+      border-color: #84ffff;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      border-radius: 9px;
+    }
+
+    /* Friends List */
+    .friend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 175px;
+      overflow-y: auto;
+    }
+
+    .friend-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: var(--muted);
+    }
+
+    .dot.online {
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    /* Stand Picker */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+    }
+
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: #fff;
+    }
+
+    .stand-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      gap: 10px;
+      max-height: 310px;
+      overflow-y: auto;
+    }
+
+    .stand-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 11px 13px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .stand-card:hover {
+      border-color: var(--cyan);
+      transform: translateY(-2px);
+    }
+
+    .stand-card.selected {
+      border-color: var(--gold);
+      background: rgba(255, 213, 79, 0.12);
+      box-shadow: 0 0 16px rgba(255, 213, 79, 0.25);
+    }
+
+    /* 3D Arena HUD */
+    #arena-wrap {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: #05040a;
+    }
+
+    #arena-wrap.active {
+      display: block;
+    }
+
+    #three-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .hp-card {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      min-width: min(270px, 44vw);
+    }
+
+    .bar {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #00e676, #aeea00);
+    }
+
+    .hp-fill.foe {
+      background: linear-gradient(90deg, #ff1744, #ff9100);
+    }
+
+    .sp-fill {
+      height: 6px;
+      width: 0%;
+      background: linear-gradient(90deg, #00e5ff, #e040fb);
+    }
+
+    .center-hud {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 14px;
+      text-align: center;
+      font-size: 0.78rem;
+      pointer-events: auto;
+    }
+
+    .controls-overlay {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .stick-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(2, 54px);
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .skill-pad {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      max-width: 58vw;
+      pointer-events: auto;
+    }
+
+    .tbtn {
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
+      background: var(--glass-strong);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tbtn.act {
+      width: auto;
+      padding: 0 15px;
+      font-size: 0.84rem;
+    }
+
+    .tbtn.ult {
+      background: linear-gradient(135deg, rgba(224, 64, 251, 0.85), rgba(101, 31, 255, 0.85));
+      border-color: #ea80fc;
+    }
+
+    #end-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 5, 14, 0.82);
+      backdrop-filter: blur(8px);
+      z-index: 60;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #end-modal.show {
+      display: flex;
+    }
+
+    #toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--glass-strong);
+      border: 1px solid var(--accent);
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast">Notification</div>
+
+  <div id="lobby">
+    <div class="topbar">
+      <div class="brand">
+        <h1>MORIOH 3D: STAND BATTLE ARENA</h1>
+        <p>3D Three.js Combat • Morioh Town World • Friends & Online Duels • Parts 3–6</p>
+      </div>
+      <div class="my-id-box">
+        <span>Your ID:</span>
+        <strong id="my-peer-id" style="color:var(--cyan);">Connecting...</strong>
+        <button type="button" class="btn-sm" id="copy-id-btn">Copy</button>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <!-- Game Mode & Morioh Time -->
+      <div class="card">
+        <div class="card-title"><span>1. Mode & Morioh Atmosphere</span></div>
+        <label>
+          Game Mode
+          <select id="mode-select">
+            <option value="standard">1v1 Stand Duel</option>
+            <option value="blitz">Turbo Blitz (Fast Gauge & Action)</option>
+            <option value="juggernaut">Juggernaut (1.6x HP & Heavy Power)</option>
+          </select>
+        </label>
+        <label>
+          Morioh Time of Day
+          <select id="time-select">
+            <option value="sunset">Golden Sunset (Classic Morioh)</option>
+            <option value="day">Clear Afternoon</option>
+            <option value="night">Starlit Night (Neon & Lamps)</option>
+          </select>
+        </label>
+        <label>
+          Opponent
+          <select id="opp-select">
+            <option value="bot">AI Stand User (Solo / Practice)</option>
+            <option value="online">Online Friend / Room</option>
+          </select>
+        </label>
+        <button type="button" class="btn-launch" id="play-btn">⚔️ LAUNCH 3D BATTLE</button>
+      </div>
+
+      <!-- Friends System -->
+      <div class="card">
+        <div class="card-title">
+          <span>2. Friends List</span>
+          <span id="friend-count" style="color:var(--gold);">0 Friends</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="friend-name-input" placeholder="Friend name" style="width:36%;" />
+          <input type="text" id="friend-id-input" placeholder="Friend's Peer ID" style="flex:1;" />
+          <button type="button" class="btn-cyan btn-sm" id="add-friend-btn">+ Add</button>
+        </div>
+        <div class="friend-list" id="friend-list"></div>
+      </div>
+
+      <!-- Direct Room Connect -->
+      <div class="card">
+        <div class="card-title"><span>3. Quick Room Connect</span></div>
+        <p style="font-size:0.8rem; color:var(--muted); line-height:1.4;">
+          Share your <strong>Your ID</strong> with a friend or add them to your Friends List to invite them directly into Morioh Town.
+        </p>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="room-connect-input" placeholder="Paste Peer ID to connect..." style="flex:1;" />
+          <button type="button" class="btn-cyan" id="connect-peer-btn">Connect</button>
+        </div>
+        <div id="conn-badge" style="font-size:0.82rem; color:var(--gold);">Status: Ready (Bot or P2P)</div>
+      </div>
+    </div>
+
+    <!-- Stand Selector -->
+    <div class="card">
+      <div class="card-title">
+        <span>4. Select Stand (Parts 3–6)</span>
+        <span id="picked-stand-label" style="color:var(--gold);">Star Platinum (Part 3)</span>
+      </div>
+      <div class="filter-row" id="part-filters">
+        <button type="button" class="filter-btn active" data-part="ALL">All (40)</button>
+        <button type="button" class="filter-btn" data-part="3">Part 3</button>
+        <button type="button" class="filter-btn" data-part="4">Part 4</button>
+        <button type="button" class="filter-btn" data-part="5">Part 5</button>
+        <button type="button" class="filter-btn" data-part="6">Part 6</button>
+      </div>
+      <div class="stand-grid" id="stand-grid"></div>
+    </div>
+  </div>
+
+  <!-- 3D Arena -->
+  <div id="arena-wrap">
+    <div class="hud">
+      <div class="hp-card">
+        <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:700;">
+          <span id="hud-p1-name">YOU • Star Platinum</span>
+          <span id="hud-p1-hp">100</span>
+        </div>
+        <div class="bar"><div class="hp-fill" id="hud-p1-hp-bar"></div></div>
+        <div class="bar" style="height:6px; margin-top:5px;"><div class="sp-fill" id="hud-p1-sp-bar"></div></div>
+      </div>
+
+      <div class="center-hud">
+        <div style="font-weight:700;">MORIOH TOWN 3D</div>
+        <div id="hud-status" style="color:var(--gold); font-weight:800; min-height:18px;"></div>
+        <button type="button" class="btn-sm" id="back-lobby-btn" style="margin-top:4px;">Lobby</button>
+      </div>
+
+      <div class="hp-card">
+        <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:700;">
+          <span id="hud-p2-name">RIVAL • The World</span>
+          <span id="hud-p2-hp">100</span>
+        </div>
+        <div class="bar"><div class="hp-fill foe" id="hud-p2-hp-bar"></div></div>
+        <div class="bar" style="height:6px; margin-top:5px;"><div class="sp-fill" id="hud-p2-sp-bar"></div></div>
+      </div>
+    </div>
+
+    <canvas id="three-canvas"></canvas>
+
+    <div class="controls-overlay">
+      <div class="stick-pad">
+        <div></div>
+        <button type="button" class="tbtn" data-move="up">▲</button>
+        <div></div>
+        <button type="button" class="tbtn" data-move="left">◀</button>
+        <button type="button" class="tbtn" data-move="down">▼</button>
+        <button type="button" class="tbtn" data-move="right">▶</button>
+      </div>
+
+      <div class="skill-pad">
+        <button type="button" class="tbtn act" data-atk="rush">RUSH (J)</button>
+        <button type="button" class="tbtn act" data-atk="shot">SHOT (K)</button>
+        <button type="button" class="tbtn act ult" data-atk="skill">SKILL (L)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="end-modal">
+    <h2 id="end-title" style="font-size:2.2rem; color:var(--gold);">VICTORY!</h2>
+    <p id="end-desc" style="color:var(--muted);"></p>
+    <div style="display:flex; gap:10px;">
+      <button type="button" class="btn-launch" id="rematch-3d-btn">Rematch</button>
+      <button type="button" id="end-lobby-btn">Lobby</button>
+    </div>
+  </div>
+
+  <script>
+    const STANDS = [
+      // Part 3
+      { id: 'star_platinum', name: 'Star Platinum', part: 3, color: 0xb388ff, speed: 1.25, power: 1.25, skill: 'The World (Time Stop)', type: 'timestop' },
+      { id: 'the_world', name: 'The World', part: 3, color: 0xffd54f, speed: 1.2, power: 1.3, skill: 'Za Warudo + Knives', type: 'timestop_knives' },
+      { id: 'magicians_red', name: "Magician's Red", part: 3, color: 0xff5252, speed: 1.05, power: 1.2, skill: 'Crossfire Hurricane', type: 'burst' },
+      { id: 'hierophant_green', name: 'Hierophant Green', part: 3, color: 0x00e676, speed: 1.1, power: 1.05, skill: 'Emerald Splash', type: 'volley' },
+      { id: 'silver_chariot', name: 'Silver Chariot', part: 3, color: 0xcfd8dc, speed: 1.4, power: 1.15, skill: 'Million Rapier Thrusts', type: 'dash' },
+      { id: 'the_fool', name: 'The Fool', part: 3, color: 0xf5f5f5, speed: 1.15, power: 1.0, skill: 'Sand Armor Heal', type: 'heal' },
+      { id: 'cream', name: 'Cream', part: 3, color: 0x7c4dff, speed: 1.15, power: 1.45, skill: 'Void Consumption', type: 'dash' },
+      { id: 'horus', name: 'Horus', part: 3, color: 0x40c4ff, speed: 1.05, power: 1.1, skill: 'Glacier Spike Storm', type: 'burst' },
+      { id: 'osiris', name: 'Osiris', part: 3, color: 0x69f0ae, speed: 1.0, power: 1.0, skill: 'Soul Wager Drain', type: 'drain' },
+      { id: 'anubis', name: 'Anubis', part: 3, color: 0x448aff, speed: 1.3, power: 1.15, skill: 'Adapted Blade Combo', type: 'dash' },
+      // Part 4
+      { id: 'crazy_diamond', name: 'Crazy Diamond', part: 4, color: 0xf48fb1, speed: 1.22, power: 1.25, skill: 'DORA Restoration', type: 'drain' },
+      { id: 'the_hand', name: 'The Hand', part: 4, color: 0x5c6bc0, speed: 1.05, power: 1.4, skill: 'Space Erase Pull', type: 'pull' },
+      { id: 'heavens_door', name: "Heaven's Door", part: 4, color: 0xffffff, speed: 1.1, power: 1.0, skill: 'Command Lock', type: 'stun' },
+      { id: 'echoes_act3', name: 'Echoes ACT3', part: 4, color: 0x76ff03, speed: 1.05, power: 1.2, skill: '3 Freeze Slam', type: 'pull' },
+      { id: 'killer_queen', name: 'Killer Queen', part: 4, color: 0xea80fc, speed: 1.15, power: 1.3, skill: 'Bites The Dust Blast', type: 'blast' },
+      { id: 'red_hot_chili_pepper', name: 'Red Hot Chili Pepper', part: 4, color: 0xffab00, speed: 1.38, power: 1.2, skill: 'Voltage Surge', type: 'burst' },
+      { id: 'surface', name: 'Surface', part: 4, color: 0xff80ab, speed: 1.05, power: 1.05, skill: 'Mimic Heal', type: 'heal' },
+      { id: 'harvest', name: 'Harvest', part: 4, color: 0xffca28, speed: 1.2, power: 1.0, skill: 'Swarm Volley', type: 'volley' },
+      { id: 'cinderella', name: 'Cinderella', part: 4, color: 0xff4081, speed: 1.05, power: 1.05, skill: 'Fate Shift Heal', type: 'heal' },
+      { id: 'enigma', name: 'Enigma', part: 4, color: 0xb0bec5, speed: 1.0, power: 1.1, skill: 'Paper Detonation', type: 'blast' },
+      // Part 5
+      { id: 'gold_experience', name: 'Gold Experience', part: 5, color: 0xffd740, speed: 1.2, power: 1.15, skill: 'Life Giver Heal', type: 'heal' },
+      { id: 'ger', name: 'Gold Experience Requiem', part: 5, color: 0x64ffda, speed: 1.35, power: 1.35, skill: 'Return to Zero', type: 'stun' },
+      { id: 'sticky_fingers', name: 'Sticky Fingers', part: 5, color: 0x40c4ff, speed: 1.25, power: 1.2, skill: 'Zipper Warp Slash', type: 'dash' },
+      { id: 'sex_pistols', name: 'Sex Pistols', part: 5, color: 0xffeb3b, speed: 1.2, power: 1.15, skill: 'Ricochet Barrage', type: 'volley' },
+      { id: 'moody_blues', name: 'Moody Blues', part: 5, color: 0x7e57c2, speed: 1.05, power: 1.1, skill: 'Replay Strike', type: 'dash' },
+      { id: 'purple_haze', name: 'Purple Haze', part: 5, color: 0xab47bc, speed: 1.1, power: 1.35, skill: 'Virus Burst', type: 'burst' },
+      { id: 'king_crimson', name: 'King Crimson', part: 5, color: 0xff1744, speed: 1.3, power: 1.4, skill: 'Time Erasure', type: 'timestop' },
+      { id: 'metallica', name: 'Metallica', part: 5, color: 0x90a4ae, speed: 1.15, power: 1.25, skill: 'Iron Blade Drain', type: 'drain' },
+      { id: 'white_album', name: 'White Album', part: 5, color: 0xe1f5fe, speed: 1.1, power: 1.2, skill: 'Gently Weeps Freeze', type: 'stun' },
+      { id: 'beach_boy', name: 'Beach Boy', part: 5, color: 0xff7043, speed: 1.1, power: 1.15, skill: 'Hook Pull', type: 'pull' },
+      // Part 6
+      { id: 'stone_free', name: 'Stone Free', part: 6, color: 0x26c6da, speed: 1.22, power: 1.2, skill: 'String Net Snare', type: 'stun' },
+      { id: 'weather_report', name: 'Weather Report', part: 6, color: 0x81d4fa, speed: 1.15, power: 1.25, skill: 'Lightning Storm', type: 'burst' },
+      { id: 'heavy_weather', name: 'Heavy Weather', part: 6, color: 0xe0f7fa, speed: 1.15, power: 1.3, skill: 'Prism Ray Volley', type: 'volley' },
+      { id: 'divers_down', name: "Diver's Down", part: 6, color: 0xff5252, speed: 1.2, power: 1.25, skill: 'Phase Blast', type: 'blast' },
+      { id: 'foo_fighters', name: 'Foo Fighters', part: 6, color: 0x69f0ae, speed: 1.2, power: 1.1, skill: 'Plankton Drain', type: 'drain' },
+      { id: 'kiss', name: 'Kiss', part: 6, color: 0xff80ab, speed: 1.12, power: 1.3, skill: 'Sticker Blast', type: 'blast' },
+      { id: 'whitesnake', name: 'Whitesnake', part: 6, color: 0xeceff1, speed: 1.1, power: 1.15, skill: 'Disc Lock', type: 'stun' },
+      { id: 'c_moon', name: 'C-Moon', part: 6, color: 0xa5d6a7, speed: 1.2, power: 1.3, skill: 'Gravity Inversion', type: 'pull' },
+      { id: 'made_in_heaven', name: 'Made in Heaven', part: 6, color: 0xffffff, speed: 1.6, power: 1.25, skill: 'Time Acceleration', type: 'timestop' },
+      { id: 'under_world', name: 'Under World', part: 6, color: 0x8d6e63, speed: 1.05, power: 1.15, skill: 'Memory Eruption', type: 'blast' }
+    ];
+
+    const toastEl = document.getElementById('toast');
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2500);
+    }
+
+    // State
+    let currentPart = 'ALL';
+    let myStand = STANDS[0];
+    let foeStand = STANDS[1];
+    let friends = JSON.parse(localStorage.getItem('morioh_friends_v1') || '[]');
+
+    // Friends System
+    function saveFriends() {
+      localStorage.setItem('morioh_friends_v1', JSON.stringify(friends));
+      renderFriends();
+    }
+
+    function renderFriends() {
+      const list = document.getElementById('friend-list');
+      document.getElementById('friend-count').textContent = `${friends.length} Friends`;
+      list.innerHTML = '';
+      if (!friends.length) {
+        list.innerHTML = '<div style="font-size:0.8rem; color:var(--muted);">No friends added yet. Add a friend using their Peer ID above!</div>';
+        return;
+      }
+      friends.forEach((f, idx) => {
+        const row = document.createElement('div');
+        row.className = 'friend-row';
+        row.innerHTML = `
+          <div>
+            <span class="dot ${f.online ? 'online' : ''}"></span>
+            <strong>${escapeHtml(f.name)}</strong>
+            <div style="font-size:0.72rem; color:var(--muted);">${escapeHtml(f.id)}</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-cyan btn-sm" onclick="inviteFriend('${escapeHtml(f.id)}')">Invite</button>
+            <button type="button" class="btn-sm" onclick="removeFriend(${idx})">✕</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    window.removeFriend = idx => {
+      friends.splice(idx, 1);
+      saveFriends();
+    };
+
+    document.getElementById('add-friend-btn').addEventListener('click', () => {
+      const name = document.getElementById('friend-name-input').value.trim() || 'Stand User';
+      const id = document.getElementById('friend-id-input').value.trim();
+      if (!id) return showToast('Enter a Peer ID first');
+      if (friends.some(x => x.id === id)) return showToast('Friend already in list');
+      friends.push({ name, id, online: false });
+      document.getElementById('friend-name-input').value = '';
+      document.getElementById('friend-id-input').value = '';
+      saveFriends();
+      showToast(`Added ${name} to friends!`);
+    });
+
+    // PeerJS Networking + Presence Check
+    const peer = new Peer();
+    let conn = null;
+
+    peer.on('open', id => {
+      document.getElementById('my-peer-id').textContent = id;
+      checkFriendsStatus();
+    });
+
+    function checkFriendsStatus() {
+      friends.forEach((f, idx) => {
+        const probe = peer.connect(f.id, { reliable: false });
+        probe.on('open', () => {
+          friends[idx].online = true;
+          renderFriends();
+          probe.close();
+        });
+        probe.on('error', () => {
+          friends[idx].online = false;
+          renderFriends();
+        });
+      });
+    }
+
+    function connectToPeer(targetId) {
+      if (!targetId) return;
+      document.getElementById('conn-badge').textContent = `Connecting to ${targetId}...`;
+      conn = peer.connect(targetId);
+      bindConnection(conn);
+    }
+
+    window.inviteFriend = targetId => {
+      document.getElementById('opp-select').value = 'online';
+      document.getElementById('room-connect-input').value = targetId;
+      connectToPeer(targetId);
+      showToast('Sending battle connection...');
+    };
+
+    document.getElementById('connect-peer-btn').addEventListener('click', () => {
+      connectToPeer(document.getElementById('room-connect-input').value.trim());
+    });
+
+    document.getElementById('copy-id-btn').addEventListener('click', () => {
+      const id = document.getElementById('my-peer-id').textContent;
+      navigator.clipboard?.writeText(id);
+      showToast('Copied your Peer ID!');
+    });
+
+    peer.on('connection', incoming => {
+      conn = incoming;
+      bindConnection(conn);
+      showToast('A friend connected to your room!');
+    });
+
+    function bindConnection(c) {
+      c.on('open', () => {
+        document.getElementById('conn-badge').textContent = `Connected: ${c.peer}`;
+        c.send({ type: 'stand', standId: myStand.id });
+      });
+      c.on('data', data => {
+        if (data.type === 'stand') {
+          const found = STANDS.find(s => s.id === data.standId);
+          if (found) foeStand = found;
+        } else if (data.type === 'start') {
+          const found = STANDS.find(s => s.id === data.standId);
+          if (found) foeStand = found;
+          document.getElementById('mode-select').value = data.mode;
+          document.getElementById('time-select').value = data.time;
+          start3DBattle(true);
+        } else if (data.type === 'sync' && game.running) {
+          game.p2.mesh.position.set(data.x, data.y, data.z);
+          game.p2.hp = data.hp;
+          game.p2.sp = data.sp;
+          game.p2.stun = data.stun;
+        } else if (data.type === 'atk' && game.running) {
+          performAttack(game.p2, game.p1, data.kind, true);
+        }
+      });
+    }
+
+    // Render Stand Grid
+    function renderStandGrid() {
+      const grid = document.getElementById('stand-grid');
+      grid.innerHTML = '';
+      const list = currentPart === 'ALL' ? STANDS : STANDS.filter(s => String(s.part) === currentPart);
+      list.forEach(st => {
+        const el = document.createElement('div');
+        el.className = 'stand-card' + (st.id === myStand.id ? ' selected' : '');
+        const hex = '#' + st.color.toString(16).padStart(6, '0');
+        el.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:${hex}; font-size:0.9rem;">${st.name}</strong>
+            <span style="font-size:0.7rem; color:var(--muted);">Part ${st.part}</span>
+          </div>
+          <div style="font-size:0.75rem; color:var(--cyan); font-weight:600;">⚡ ${st.skill}</div>
+        `;
+        el.addEventListener('click', () => {
+          myStand = st;
+          document.getElementById('picked-stand-label').textContent = `${st.name} (Part ${st.part})`;
+          renderStandGrid();
+          if (conn && conn.open) conn.send({ type: 'stand', standId: st.id });
+        });
+        grid.appendChild(el);
+      });
+    }
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentPart = btn.dataset.part;
+        renderStandGrid();
+      });
+    });
+
+    // Three.js 3D Morioh Town Engine
+    const threeCanvas = document.getElementById('three-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas: threeCanvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 250);
+
+    const sunLight = new THREE.DirectionalLight(0xffb74d, 1.8);
+    sunLight.position.set(18, 28, 16);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+
+    const hemiLight = new THREE.HemisphereLight(0x88aaff, 0x3b284c, 0.9);
+    scene.add(hemiLight);
+
+    const moriohGroup = new THREE.Group();
+    scene.add(moriohGroup);
+
+    function buildMoriohTown(timeMode) {
+      while (moriohGroup.children.length > 0) {
+        moriohGroup.remove(moriohGroup.children[0]);
+      }
+
+      if (timeMode === 'sunset') {
+        scene.background = new THREE.Color(0x3a1c52);
+        scene.fog = new THREE.FogExp2(0x7c3f68, 0.015);
+        sunLight.color.setHex(0xff9e5e);
+        sunLight.intensity = 1.9;
+      } else if (timeMode === 'day') {
+        scene.background = new THREE.Color(0x64b5f6);
+        scene.fog = new THREE.FogExp2(0x90caf9, 0.011);
+        sunLight.color.setHex(0xfff8e1);
+        sunLight.intensity = 2.1;
+      } else {
+        scene.background = new THREE.Color(0x090b1e);
+        scene.fog = new THREE.FogExp2(0x111533, 0.018);
+        sunLight.color.setHex(0x7986cb);
+        sunLight.intensity = 0.85;
+      }
+
+      // Main Morioh Road
+      const road = new THREE.Mesh(
+        new THREE.BoxGeometry(36, 0.4, 24),
+        new THREE.MeshStandardMaterial({ color: 0x262632, roughness: 0.85 })
+      );
+      road.position.y = -0.2;
+      road.receiveShadow = true;
+      moriohGroup.add(road);
+
+      // Sidewalks
+      [-10.5, 10.5].forEach(zPos => {
+        const curb = new THREE.Mesh(
+          new THREE.BoxGeometry(36, 0.6, 3.2),
+          new THREE.MeshStandardMaterial({ color: 0xb0a8b9, roughness: 0.7 })
+        );
+        curb.position.set(0, 0.1, zPos);
+        curb.receiveShadow = true;
+        moriohGroup.add(curb);
+      });
+
+      // Morioh Town Shops & Houses along both sides
+      const bColors = [0xd88c79, 0x8faadc, 0xe6b85c, 0x9c7ab5, 0x6fa89b];
+      for (let i = -3; i <= 3; i++) {
+        const x = i * 5.2;
+        const h1 = 4.5 + ((Math.abs(i * 3) % 4) * 1.4);
+        const house1 = new THREE.Mesh(
+          new THREE.BoxGeometry(4.2, h1, 4.2),
+          new THREE.MeshStandardMaterial({ color: bColors[(i + 7) % bColors.length], roughness: 0.6 })
+        );
+        house1.position.set(x, h1 / 2 + 0.3, -14.2);
+        house1.castShadow = true;
+        house1.receiveShadow = true;
+        moriohGroup.add(house1);
+
+        // Glowing shop/apartment windows
+        const winMat = new THREE.MeshBasicMaterial({
+          color: timeMode === 'night' ? 0xffe082 : 0xfff59d
+        });
+        const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 0.15), winMat);
+        win.position.set(x, 2.2, -12.05);
+        moriohGroup.add(win);
+
+        // Opposite street buildings
+        const h2 = 4.0 + ((Math.abs(i * 5 + 1) % 3) * 1.5);
+        const house2 = new THREE.Mesh(
+          new THREE.BoxGeometry(4.2, h2, 4.2),
+          new THREE.MeshStandardMaterial({ color: bColors[(i + 9) % bColors.length], roughness: 0.65 })
+        );
+        house2.position.set(x, h2 / 2 + 0.3, 14.2);
+        house2.castShadow = true;
+        moriohGroup.add(house2);
+      }
+    }
+
+    function createFighter3D(stand, isP1) {
+      const group = new THREE.Group();
+      const maxHp = document.getElementById('mode-select').value === 'juggernaut' ? 160 : 100;
+
+      // User character
+      const body = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.45, 1.1, 6, 12),
+        new THREE.MeshStandardMaterial({ color: isP1 ? 0x4fc3f7 : 0xff8a80, roughness: 0.4 })
+      );
+      body.position.y = 1.05;
+      body.castShadow = true;
+      group.add(body);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffe0b2, roughness: 0.5 })
+      );
+      head.position.y = 1.95;
+      head.castShadow = true;
+      group.add(head);
+
+      // Stand spirit floating behind user
+      const standMesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.68, 1),
+        new THREE.MeshStandardMaterial({
+          color: stand.color,
+          emissive: stand.color,
+          emissiveIntensity: 0.45,
+          roughness: 0.25
+        })
+      );
+      standMesh.position.set(isP1 ? -0.9 : 0.9, 2.35, -0.4);
+      group.add(standMesh);
+
+      group.position.set(isP1 ? -5.5 : 5.5, 0, 0);
+      scene.add(group);
+
+      return {
+        stand,
+        isP1,
+        mesh: group,
+        head,
+        standMesh,
+        hp: maxHp,
+        maxHp,
+        sp: 40,
+        stun: 0,
+        rushCd: 0,
+        shotCd: 0,
+        bob: 0
+      };
+    }
+
+    const game = {
+      running: false,
+      p1: null,
+      p2: null,
+      projs: [],
+      timeStop: 0,
+      keys: {},
+      movePad: {},
+      botTick: 0,
+      syncTick: 0
+    };
+
+    function clearArenaEntities() {
+      if (game.p1) scene.remove(game.p1.mesh);
+      if (game.p2) scene.remove(game.p2.mesh);
+      game.projs.forEach(p => scene.remove(p.mesh));
+      game.projs = [];
+    }
+
+    function start3DBattle(fromNet = false) {
+      clearArenaEntities();
+      document.getElementById('end-modal').classList.remove('show');
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('arena-wrap').classList.add('active');
+
+      buildMoriohTown(document.getElementById('time-select').value);
+
+      const oppMode = document.getElementById('opp-select').value;
+      const chosenFoe = oppMode === 'online'
+        ? foeStand
+        : STANDS[Math.floor(Math.random() * STANDS.length)];
+
+      game.p1 = createFighter3D(myStand, true);
+      game.p2 = createFighter3D(chosenFoe, false);
+      game.timeStop = 0;
+      game.running = true;
+
+      document.getElementById('hud-p1-name').textContent = `YOU • ${game.p1.stand.name}`;
+      document.getElementById('hud-p2-name').textContent = `${oppMode === 'online' ? 'FRIEND' : 'BOT'} • ${game.p2.stand.name}`;
+
+      if (!fromNet && oppMode === 'online' && conn && conn.open) {
+        conn.send({
+          type: 'start',
+          standId: myStand.id,
+          mode: document.getElementById('mode-select').value,
+          time: document.getElementById('time-select').value
+        });
+      }
+    }
+
+    document.getElementById('play-btn').addEventListener('click', () => start3DBattle(false));
+    document.getElementById('rematch-3d-btn').addEventListener('click', () => start3DBattle(false));
+
+    function exitArena() {
+      game.running = false;
+      clearArenaEntities();
+      document.getElementById('end-modal').classList.remove('show');
+      document.getElementById('arena-wrap').classList.remove('active');
+      document.getElementById('lobby').style.display = 'flex';
+    }
+
+    document.getElementById('back-lobby-btn').addEventListener('click', exitArena);
+    document.getElementById('end-lobby-btn').addEventListener('click', exitArena);
+
+    function performAttack(attacker, defender, kind, fromNet = false) {
+      if (!game.running || attacker.stun > 0) return;
+      const mode = document.getElementById('mode-select').value;
+      const pwr = attacker.stand.power * (mode === 'juggernaut' ? 1.25 : 1.0);
+      const dirVec = new THREE.Vector3().subVectors(defender.mesh.position, attacker.mesh.position).setY(0);
+      if (dirVec.lengthSq() < 0.001) dirVec.set(attacker.isP1 ? 1 : -1, 0, 0);
+      dirVec.normalize();
+
+      if (kind === 'rush') {
+        if (attacker.rushCd > 0) return;
+        attacker.rushCd = 0.45;
+        attacker.mesh.position.addScaledVector(dirVec, 1.4);
+        const dist = attacker.mesh.position.distanceTo(defender.mesh.position);
+        if (dist < 3.4 && defender.stun <= 0) {
+          defender.hp = Math.max(0, defender.hp - 12 * pwr);
+          defender.mesh.position.addScaledVector(dirVec, 0.9);
+          attacker.sp = Math.min(100, attacker.sp + 15);
+        }
+      } else if (kind === 'shot') {
+        if (attacker.shotCd > 0) return;
+        attacker.shotCd = 0.65;
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 10, 10),
+          new THREE.MeshBasicMaterial({ color: attacker.stand.color })
+        );
+        orb.position.copy(attacker.mesh.position).add(new THREE.Vector3(0, 1.5, 0));
+        scene.add(orb);
+        game.projs.push({
+          owner: attacker,
+          mesh: orb,
+          vel: dirVec.clone().multiplyScalar(17),
+          dmg: 14 * pwr,
+          life: 1.5
+        });
+      } else if (kind === 'skill') {
+        if (attacker.sp < 100) return;
+        attacker.sp = 0;
+        const t = attacker.stand.type;
+        if (t === 'timestop' || t === 'timestop_knives') {
+          game.timeStop = 2.0;
+          showToast(`⏱️ ${attacker.stand.skill}!`);
+          if (t === 'timestop_knives') {
+            for (let a = -0.25; a <= 0.25; a += 0.25) {
+              const v = dirVec.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a).multiplyScalar(20);
+              const kn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.7, 6), new THREE.MeshBasicMaterial({ color: 0xffd54f }));
+              kn.position.copy(attacker.mesh.position).add(new THREE.Vector3(0, 1.5, 0));
+              scene.add(kn);
+              game.projs.push({ owner: attacker, mesh: kn, vel: v, dmg: 10 * pwr, life: 1.6 });
+            }
+          }
+        } else if (t === 'heal') {
+          attacker.hp = Math.min(attacker.maxHp, attacker.hp + attacker.maxHp * 0.28);
+        } else if (t === 'drain') {
+          const dmg = 22 * pwr;
+          defender.hp = Math.max(0, defender.hp - dmg);
+          attacker.hp = Math.min(attacker.maxHp, attacker.hp + dmg * 0.7);
+        } else if (t === 'stun') {
+          defender.stun = 2.0;
+          defender.hp = Math.max(0, defender.hp - 14 * pwr);
+        } else if (t === 'pull') {
+          defender.mesh.position.copy(attacker.mesh.position).addScaledVector(dirVec, 1.8);
+          defender.hp = Math.max(0, defender.hp - 25 * pwr);
+        } else if (t === 'dash') {
+          attacker.mesh.position.copy(defender.mesh.position).addScaledVector(dirVec, -1.2);
+          defender.hp = Math.max(0, defender.hp - 24 * pwr);
+        } else if (t === 'blast') {
+          defender.hp = Math.max(0, defender.hp - 30 * pwr);
+        } else {
+          for (let a = -0.35; a <= 0.35; a += 0.35) {
+            const v = dirVec.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a).multiplyScalar(16);
+            const b = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 10), new THREE.MeshBasicMaterial({ color: attacker.stand.color }));
+            b.position.copy(attacker.mesh.position).add(new THREE.Vector3(0, 1.5, 0));
+            scene.add(b);
+            game.projs.push({ owner: attacker, mesh: b, vel: v, dmg: 13 * pwr, life: 1.5 });
+          }
+        }
+      }
+
+      if (!fromNet && attacker.isP1 && document.getElementById('opp-select').value === 'online' && conn && conn.open) {
+        conn.send({ type: 'atk', kind });
+      }
+    }
+
+    // Input
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      game.keys[k] = true;
+      if (!game.running) return;
+      if (k === 'j') performAttack(game.p1, game.p2, 'rush');
+      if (k === 'k') performAttack(game.p1, game.p2, 'shot');
+      if (k === 'l' || k === ' ') performAttack(game.p1, game.p2, 'skill');
+    });
+    window.addEventListener('keyup', e => { game.keys[e.key.toLowerCase()] = false; });
+
+    document.querySelectorAll('[data-move]').forEach(btn => {
+      const m = btn.dataset.move;
+      btn.addEventListener('pointerdown', e => { e.preventDefault(); game.movePad[m] = true; });
+      btn.addEventListener('pointerup', e => { e.preventDefault(); game.movePad[m] = false; });
+      btn.addEventListener('pointerleave', () => { game.movePad[m] = false; });
+    });
+
+    document.querySelectorAll('[data-atk]').forEach(btn => {
+      const act = btn.dataset.atk;
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (!game.running) return;
+        performAttack(game.p1, game.p2, act);
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    let prevTime = performance.now();
+    function animate(now) {
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+
+      if (game.running) {
+        const { p1, p2 } = game;
+        const blitz = document.getElementById('mode-select').value === 'blitz';
+        const spdMult = blitz ? 1.5 : 1.0;
+        const spGain = blitz ? 22 : 12;
+
+        if (game.timeStop > 0) game.timeStop = Math.max(0, game.timeStop - dt);
+        p1.stun = Math.max(0, p1.stun - dt);
+        p1.rushCd = Math.max(0, p1.rushCd - dt);
+        p1.shotCd = Math.max(0, p1.shotCd - dt);
+        p1.sp = Math.min(100, p1.sp + spGain * dt);
+
+        let mx = 0, mz = 0;
+        if (game.keys['a'] || game.keys['arrowleft'] || game.movePad.left) mx -= 1;
+        if (game.keys['d'] || game.keys['arrowright'] || game.movePad.right) mx += 1;
+        if (game.keys['w'] || game.keys['arrowup'] || game.movePad.up) mz -= 1;
+        if (game.keys['s'] || game.keys['arrowdown'] || game.movePad.down) mz += 1;
+
+        if (p1.stun <= 0) {
+          const moveSpd = 8.5 * p1.stand.speed * spdMult;
+          p1.mesh.position.x = Math.max(-14, Math.min(14, p1.mesh.position.x + mx * moveSpd * dt));
+          p1.mesh.position.z = Math.max(-8, Math.min(8, p1.mesh.position.z + mz * moveSpd * dt));
+        }
+
+        // Headbop animation on characters
+        p1.bob += dt * (blitz ? 16 : 11);
+        p1.head.position.y = 1.95 - Math.abs(Math.sin(p1.bob)) * 0.14;
+        p1.standMesh.rotation.y += dt * 3;
+
+        // Bot AI
+        if (document.getElementById('opp-select').value === 'bot' && game.timeStop <= 0) {
+          p2.stun = Math.max(0, p2.stun - dt);
+          p2.rushCd = Math.max(0, p2.rushCd - dt);
+          p2.shotCd = Math.max(0, p2.shotCd - dt);
+          p2.sp = Math.min(100, p2.sp + spGain * 0.9 * dt);
+
+          if (p2.stun <= 0) {
+            const toP1 = new THREE.Vector3().subVectors(p1.mesh.position, p2.mesh.position).setY(0);
+            const dist = toP1.length();
+            if (dist > 2.8) {
+              toP1.normalize().multiplyScalar(6.8 * p2.stand.speed * spdMult * dt);
+              p2.mesh.position.add(toP1);
+            }
+            game.botTick -= dt;
+            if (game.botTick <= 0) {
+              game.botTick = 0.6;
+              if (p2.sp >= 100) performAttack(p2, p1, 'skill');
+              else if (dist < 3.5) performAttack(p2, p1, 'rush');
+              else performAttack(p2, p1, 'shot');
+            }
+          }
+          p2.bob += dt * 11;
+          p2.head.position.y = 1.95 - Math.abs(Math.sin(p2.bob)) * 0.14;
+          p2.standMesh.rotation.y -= dt * 3;
+        }
+
+        // Network Sync
+        if (document.getElementById('opp-select').value === 'online' && conn && conn.open) {
+          game.syncTick += dt;
+          if (game.syncTick >= 0.06) {
+            game.syncTick = 0;
+            conn.send({
+              type: 'sync',
+              x: p1.mesh.position.x,
+              y: p1.mesh.position.y,
+              z: p1.mesh.position.z,
+              hp: p1.hp,
+              sp: p1.sp,
+              stun: p1.stun
+            });
+          }
+        }
+
+        // Projectiles
+        for (let i = game.projs.length - 1; i >= 0; i--) {
+          const pr = game.projs[i];
+          if (game.timeStop <= 0 || pr.owner.isP1) {
+            pr.mesh.position.addScaledVector(pr.vel, dt);
+            pr.life -= dt;
+          }
+          const target = pr.owner.isP1 ? p2 : p1;
+          if (pr.mesh.position.distanceTo(target.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0))) < 1.35) {
+            target.hp = Math.max(0, target.hp - pr.dmg);
+            pr.owner.sp = Math.min(100, pr.owner.sp + 10);
+            scene.remove(pr.mesh);
+            game.projs.splice(i, 1);
+            continue;
+          }
+          if (pr.life <= 0) {
+            scene.remove(pr.mesh);
+            game.projs.splice(i, 1);
+          }
+        }
+
+        // Dynamic 3D Camera following fighters in Morioh Town
+        const mid = new THREE.Vector3().addVectors(p1.mesh.position, p2.mesh.position).multiplyScalar(0.5);
+        camera.position.lerp(new THREE.Vector3(mid.x * 0.55, 6.2, 13.5), 0.08);
+        camera.lookAt(mid.x * 0.65, 1.6, mid.z * 0.4);
+
+        // HUD Update
+        document.getElementById('hud-p1-hp').textContent = Math.ceil(p1.hp);
+        document.getElementById('hud-p2-hp').textContent = Math.ceil(p2.hp);
+        document.getElementById('hud-p1-hp-bar').style.width = `${(p1.hp / p1.maxHp) * 100}%`;
+        document.getElementById('hud-p2-hp-bar').style.width = `${(p2.hp / p2.maxHp) * 100}%`;
+        document.getElementById('hud-p1-sp-bar').style.width = `${p1.sp}%`;
+        document.getElementById('hud-p2-sp-bar').style.width = `${p2.sp}%`;
+        document.getElementById('hud-status').textContent = game.timeStop > 0 ? `TIME STOP ${game.timeStop.toFixed(1)}s` : '';
+
+        if (p1.hp <= 0 || p2.hp <= 0) {
+          game.running = false;
+          const win = p2.hp <= 0;
+          document.getElementById('end-title').textContent = win ? 'VICTORY!' : 'DEFEATED!';
+          document.getElementById('end-desc').textContent = win
+            ? `${p1.stand.name} won in Morioh Town!`
+            : `${p2.stand.name} defeated ${p1.stand.name}.`;
+          document.getElementById('end-modal').classList.add('show');
+        }
+      }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    renderStandGrid();
+    renderFriends();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
